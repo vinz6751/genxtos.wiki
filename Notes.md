@@ -1,3 +1,5 @@
+There are some notes about EmuTOS which can help understand where it's coming from and how to translate to the C256 GenX with 68k CPU board.
+
 EmuTOS is written for the Atari ST line of computers. As such it has the following dependencies:
 * It needs a 50Hz/60Hz timer, usually provided by the Vertical BLank (VBL) interrupt (also called Start of Frame) for housekeeping things like echoing characters from the keyboard, mouse pointer.
 * It needs a 200Hz timer, for sound replay, for GEM mostly. The 50Hz timer can be emulated from that.
