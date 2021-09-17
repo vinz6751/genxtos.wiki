@@ -23,6 +23,29 @@ The OS keeps track of what is the current running program, so that it knows whic
 The BIOS includes low-level graphic routines, which can manage character output, drawing lines, blitting, and mouse/sprite (one bitplane) management. These are called through the handler of the LineA exception handler. The higher level graphic system VDI partly relies on the LineA too. The BIOS uses that so it can output characters to the screen even before the GEM (AES+VDI) is launched.
 
 ### Keyboard and mouse input
-The keyboard input is done under interrupt: the keyboard's microprocessor (Toshiba 6301, referred to as Intelligtent KeyBoarD or IKBD) sends packets describing keyboard, mouse, date/time through a serial line to an 6805 UART connected to the 68301 MFP, which triggers an exception when a byte is received. The exception handler puts the bytes into a ring buffer (IOREC structure). The messages are well documented, e.g. [here](https://temlib.org/AtariForumWiki/index.php/Keyboard_Protocol).
-Note: on the Atari ST, the exceptions from the IKBD's UART are shared with the MIDI UART, so the handler (see int_acia in bios/aciavecs.S) needs to interrogate both to see which has triggered the interrupt.
+The keyboard input is done under interrupt: the keyboard's microprocessor (Toshiba 6301, referred to as Intelligtent KeyBoarD or IKBD) sends packets describing keyboard, mouse, date/time through a serial line to an 6805 UART connected to the MFP68901 , which triggers an exception when a byte is received. The exception handler puts the bytes into a ring buffer (IOREC structure). The messages are well documented, e.g. [here](https://temlib.org/AtariForumWiki/index.php/Keyboard_Protocol).
+Note: on the Atari ST, the exceptions from the IKBD's UART are shared with the MIDI UART (both are a 6805), so the handler (see int_acia in bios/aciavecs.S) needs to interrogate both to see which has triggered the interrupt.
 The cursor blinking is done from the VBL handler.
+
+## Timers
+In the Atari ST, there are 4 timers (A,B,C,D), all provided by the MFP68901. Timer B is used to count Horizontal Blank Interrupts, Timer C is the 200Hz system timer (also used by GEM), Timer D is used by the 68901 UART (serial port of the computer), so only timer A is normally free for user programs.
+The timer C is a 200Hz timer is used as system tick counter, key repeat management, and is also used by the GEM as it calls an evt_timer routine from there. The handler is in bios/vectors.S _int_timerc.
+
+The related timer support in the OS is: 
+* The BIOS's _hz_200 [system variable](https://freemint.github.io/tos.hyp/en/bios_sysvars.html) at $4ba, which is an ever increasing counter at 200Hz
+* The XBIOS's [Xbtimer](https://freemint.github.io/tos.hyp/en/xbios_datetime.html#Xbtimer)
+* The AES's [evnt_timer](https://freemint.github.io/tos.hyp/en/evnt.html#evnt_timer)
+
+## Video hardware
+The ST has a 32000 bytes frame buffer organise in "blocks" of 16 pixels. The colours of the pixels represent a colour number in the palette. Each bit of that colour number is defined in a "bit plane". These bit planes are consecutive in memory. E.g. for a 1 bit plane (black and white) mode, a block of 16 pixeles has one bit plane, so 2 bytes are enough to represent 16 pixels.
+In ST-Low (320/200 16 colours), to code the 16 colours, there are 4 bit planes needed so the layout would be 
+aabbccddeeffgghh
+aa: most significant bytes of the colour number of the first group of 16 pixels
+bb: 2-nd most significant bytes of the colour number of the first group of 16 pixels
+cc: 3rd..
+dd: 4th..
+ee: most significant bytes of the colour number of the second group of 16 pixels
+ff: 2nd most significant bytes of the colour number of the first group of 16 pixels
+...
+Note: the Falcon has 256 colour modes with 8 bit planes, but the "true colour" (15bit) mode is chunky (1 word per pixel).
+Nice tricks from ray/.tscc [here](http://s390174849.online.de/ray.tscc.de/c2p_I.htm)
